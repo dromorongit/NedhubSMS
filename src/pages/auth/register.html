@@ -332,8 +332,8 @@
                     submitBtn.disabled = false;
                     submitBtn.innerHTML = originalBtnContent;
                 } else {
-                    showSuccess('Account created! Redirecting you to sign in...');
-                    setTimeout(() => { window.location.href = 'login.html'; }, 1200);
+                    showSuccess('Account created! Enter the code we email you...');
+                    setTimeout(() => { window.location.href = 'verify-email.html?email=' + encodeURIComponent(email); }, 1200);
                 }
             } catch (error) {
                 console.error('Registration error:', error);

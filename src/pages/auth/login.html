@@ -263,7 +263,10 @@
              try {
                  const result = await window.apiClient.login(email, password);
 
-                 if (result.error) {
+                 if (result.data?.error?.code === 'EMAIL_NOT_VERIFIED') {
+                     // Unverified account: send a fresh code and let the user finish sign-up
+                     window.location.href = 'verify-email.html?resend=1&email=' + encodeURIComponent(result.data.email);
+                 } else if (result.error) {
                      showError(extractErrorMessage(result.error));
                      submitBtn.disabled = false;
                      submitBtn.innerHTML = originalBtnContent;

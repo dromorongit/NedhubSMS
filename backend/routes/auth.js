@@ -113,7 +113,9 @@ router.post('/register', async (req, res) => {
 
     // Send verification email in background
     EmailService.sendVerificationOTP(email, name, otp)
-      .then(() => console.log('[AUTH] Verification email sent successfully'))
+      .then(sent => sent
+        ? console.log('[AUTH] Verification email sent successfully')
+        : console.error('[AUTH] Verification email was NOT sent to', email))
       .catch(err => console.error('[AUTH] Failed to send verification email:', err.message));
 
     res.status(201).json({
@@ -164,6 +166,22 @@ router.post('/login', async (req, res) => {
       });
     }
 
+    console.log('[AUTH] User found:', user._id, 'Role:', user.role);
+    
+    // Compare passwords
+    const isMatch = await user.matchPassword(password);
+    console.log('[AUTH] Password match result:', isMatch);
+    
+    if (!isMatch) {
+      console.log('[AUTH] Password mismatch for user:', email);
+      authLogger.warn('Login failed - password mismatch', { email, userId: user._id });
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid credentials',
+        error: { code: 'INVALID_CREDENTIALS' }
+      });
+    }
+
     // Check if user account is pending (not verified yet)
     if (user.status === 'pending') {
       authLogger.warn('Login failed - email not verified', { email, userId: user._id });
@@ -182,22 +200,6 @@ router.post('/login', async (req, res) => {
         success: false,
         message: 'Your account has been suspended. Contact support.',
         error: { code: 'ACCOUNT_SUSPENDED' }
-      });
-    }
-
-    console.log('[AUTH] User found:', user._id, 'Role:', user.role);
-    
-    // Compare passwords
-    const isMatch = await user.matchPassword(password);
-    console.log('[AUTH] Password match result:', isMatch);
-    
-    if (!isMatch) {
-      console.log('[AUTH] Password mismatch for user:', email);
-      authLogger.warn('Login failed - password mismatch', { email, userId: user._id });
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid credentials',
-        error: { code: 'INVALID_CREDENTIALS' }
       });
     }
 
@@ -542,10 +544,16 @@ router.post('/resend-otp', async (req, res) => {
     });
 
     // Send email based on purpose
-    if (purpose === 'email_verification') {
-      await EmailService.sendVerificationOTP(email, user.name, otp);
-    } else {
-      await EmailService.sendPasswordResetOTP(email, user.name, otp);
+    const sent = purpose === 'email_verification'
+      ? await EmailService.sendVerificationOTP(email, user.name, otp)
+      : await EmailService.sendPasswordResetOTP(email, user.name, otp);
+
+    if (!sent) {
+      return res.status(502).json({
+        success: false,
+        message: 'We could not send the email. Please try again shortly.',
+        error: { code: 'EMAIL_SEND_FAILED' }
+      });
     }
 
     res.json({

@@ -269,7 +269,13 @@
                     resendBtn.disabled = true;
                     resendBtn.textContent = 'Sending...';
 
-                    await window.apiClient.resendOTP(email, 'email_verification');
+                    const result = await window.apiClient.resendOTP(email, 'email_verification');
+                    if (result.error) {
+                        showFormError(result.error);
+                        resendBtn.disabled = false;
+                        resendBtn.textContent = 'Resend Code';
+                        return;
+                    }
 
                     showSuccess('Verification code sent successfully!');
                     startResendCooldown();
@@ -282,7 +288,14 @@
                 }
             });
 
-            startResendCooldown();
+            if (urlParams.get('resend') === '1') {
+                // Drop the flag so a page refresh doesn't send another code
+                history.replaceState(null, '', '?email=' + encodeURIComponent(email));
+                // api.js is deferred, so it is ready by DOMContentLoaded
+                resendBtn.click();
+            } else {
+                startResendCooldown();
+            }
 
             const loginCard = document.querySelector('.login-card');
             const loginPage = document.querySelector('.login-page');
