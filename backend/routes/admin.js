@@ -1,4 +1,6 @@
 const express = require('express');
+const path = require('path');
+const fs = require('fs');
 const { authenticate, authorize } = require('../middleware/auth');
 const User = require('../models/User');
 const Wallet = require('../models/Wallet');
@@ -362,6 +364,39 @@ router.get('/sender-ids', authorize(['admin', 'super_admin']), async (req, res) 
     });
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch sender IDs' });
+  }
+});
+
+// View or download the document submitted with a Sender ID request
+router.get('/sender-ids/:id/document', authorize(['admin', 'super_admin']), async (req, res) => {
+  try {
+    const record = await SenderId.findById(req.params.id).select('+documentData');
+    if (!record) {
+      return res.status(404).json({ error: 'Sender ID not found' });
+    }
+
+    let data = record.documentData;
+    if (!data || !data.length) {
+      // Older uploads were saved on the server's disk and may no longer exist
+      const file = path.join(__dirname, '../uploads/sender-id-docs', path.basename(record.documentUrl));
+      if (!fs.existsSync(file)) {
+        return res.status(404).json({ error: 'This file is no longer on the server. Ask the user to upload it again.' });
+      }
+      data = await fs.promises.readFile(file);
+    }
+
+    const name = record.documentName || 'document';
+    const disposition = req.query.download ? 'attachment' : 'inline';
+    res.type(record.documentMimeType || path.extname(name) || 'application/octet-stream');
+    res.set({
+      'Content-Disposition': `${disposition}; filename*=UTF-8''${encodeURIComponent(name)}`,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    res.send(data);
+  } catch (error) {
+    logger.api.error('Sender ID document error', { error: error.message, requestId: req.params.id });
+    res.status(500).json({ error: 'Failed to load document' });
   }
 });
 

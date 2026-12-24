@@ -268,7 +268,8 @@ class ApiClient {
 
     const response = await fetch(`${API_BASE_URL}${endpoint}`, { headers });
     if (!response.ok) {
-      throw new Error(`Failed to fetch file (${response.status})`);
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.error || `Failed to fetch file (${response.status})`);
     }
     return await response.blob();
   }

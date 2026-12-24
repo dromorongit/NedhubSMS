@@ -559,14 +559,18 @@ function renderSenderIdsTable(senderIds) {
 }
 
 window.viewSenderIdDocument = async function(id) {
+    // Open the tab during the click, or the browser may block it as a pop-up
+    const tab = window.open('', '_blank');
     try {
         const blob = await window.apiClient.fetchProtectedFile(`/admin/sender-ids/${id}/document`);
         const url = URL.createObjectURL(blob);
-        window.open(url, '_blank');
+        if (tab) tab.location.href = url;
+        else showToast('Allow pop-ups to view documents, or use Download', 'error');
         // Revoke after a delay to give the new tab time to load the blob
         setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (error) {
-        showToast('Failed to load document', 'error');
+        if (tab) tab.close();
+        showToast(error.message || 'Failed to load document', 'error');
     }
 };
 
@@ -582,7 +586,7 @@ window.downloadSenderIdDocument = async function(id, filename) {
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (error) {
-        showToast('Failed to download document', 'error');
+        showToast(error.message || 'Failed to download document', 'error');
     }
 };
 

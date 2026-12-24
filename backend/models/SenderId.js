@@ -28,6 +28,14 @@ const senderIdSchema = new mongoose.Schema({
     type: String,
     required: [true, 'Document name is required']
   },
+  // select: false keeps the file out of normal list queries
+  documentData: {
+    type: Buffer,
+    select: false
+  },
+  documentMimeType: {
+    type: String
+  },
   status: {
     type: String,
     enum: ['pending', 'approved', 'rejected'],

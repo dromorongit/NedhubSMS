@@ -1,8 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
 const { authenticate, authorize } = require('../middleware/auth');
 const SenderId = require('../models/SenderId');
 const User = require('../models/User');
@@ -10,19 +8,8 @@ const EmailServiceClass = require('../services/EmailService');
 const logger = require('../utils/logger');
 
 // Configure multer for file uploads
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    const uploadDir = path.join(__dirname, '../uploads/sender-id-docs');
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
-    cb(null, uploadDir);
-  },
-  filename: function (req, file, cb) {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, uniqueSuffix + path.extname(file.originalname));
-  }
-});
+// Keep the file in memory so it can be saved in MongoDB (server disk is wiped on redeploy)
+const storage = multer.memoryStorage();
 
 const upload = multer({ 
   storage: storage,
@@ -157,7 +144,9 @@ router.post('/', authenticate, upload.single('document'), async (req, res) => {
       userId,
       senderId,
       documentType,
-      documentUrl: `/uploads/sender-id-docs/${req.file.filename}`,
+      documentUrl: 'database',
+      documentData: req.file.buffer,
+      documentMimeType: req.file.mimetype,
       documentName: req.file.originalname,
       status: 'pending'
     });
