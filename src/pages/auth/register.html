@@ -317,6 +317,7 @@
             if (!name) { showFieldError('nameError', 'Please enter your full name'); return; }
             if (!email) { showFieldError('emailError', 'Please enter your email address'); return; }
             if (!phone) { showFieldError('phoneError', 'Please enter your mobile number'); return; }
+            if (!/^(?:\+?233|0)[25]\d{8}$/.test(phone.replace(/[\s\-()]/g, ''))) { showFieldError('phoneError', 'Enter a valid Ghana mobile number, e.g. 0244123456'); return; }
             if (password.length < 8) { showFieldError('passwordError', 'Password must be at least 8 characters'); return; }
             if (password !== confirmPassword) { showFieldError('confirmPasswordError', 'Passwords do not match'); return; }
             if (!terms) { showFormError('Please accept the Terms of Service and Privacy Policy'); return; }

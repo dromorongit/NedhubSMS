@@ -58,9 +58,10 @@ const hashToken = (token) => {
 router.post('/register', async (req, res) => {
   try {
     const { name, email, password } = req.body;
+    const rawPhone = String(req.body.phone || '').replace(/[\s\-()]/g, '');
 
     // Validate input
-    if (!name || !email || !password) {
+    if (!name || !email || !password || !rawPhone) {
       return res.status(400).json({
         success: false,
         message: 'All fields are required',
@@ -84,6 +85,17 @@ router.post('/register', async (req, res) => {
       });
     }
 
+    // Ghana mobile number: 0XXXXXXXXX or +233XXXXXXXXX, saved as 0XXXXXXXXX
+    const phoneMatch = rawPhone.match(/^(?:\+?233|0)([25]\d{8})$/);
+    if (!phoneMatch) {
+      return res.status(400).json({
+        success: false,
+        message: 'Enter a valid Ghana mobile number, e.g. 0244123456',
+        error: { code: 'VALIDATION_ERROR' }
+      });
+    }
+    const phone = `0${phoneMatch[1]}`;
+
     // Check if user already exists
     const existingUser = await User.findOne({ email });
     if (existingUser) {
@@ -96,7 +108,7 @@ router.post('/register', async (req, res) => {
 
     // Create user as 'pending' - user cannot login until they verify email
     const user = await User.create({ 
-      name, 
+      phone, name, 
       email, 
       password,
       status: 'pending',
